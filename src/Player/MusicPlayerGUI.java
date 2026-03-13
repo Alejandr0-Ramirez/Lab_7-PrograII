@@ -32,7 +32,6 @@ public class MusicPlayerGUI extends JFrame {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
-        // Avisar a la GUI cuando una canción termina sola
         player.setAlTerminar(() -> SwingUtilities.invokeLater(() -> {
             barProgreso.setValue(0);
             lblTiempo.setText("00:00 / 00:00");
@@ -54,7 +53,7 @@ public class MusicPlayerGUI extends JFrame {
     private void initComponents() {
         setLayout(new BorderLayout(5, 5));
 
-        // ── Panel izquierdo: info + imagen ─────────────────────────────
+        // ── Panel izquierdo ─────────────────────────────────────────────
         JPanel panelInfo = new JPanel();
         panelInfo.setLayout(new BoxLayout(panelInfo, BoxLayout.Y_AXIS));
         panelInfo.setBorder(BorderFactory.createTitledBorder("Canción actual"));
@@ -85,7 +84,7 @@ public class MusicPlayerGUI extends JFrame {
         panelInfo.add(new JLabel("Género:"));
         panelInfo.add(txtGenero);
 
-        // ── Panel derecho: lista + botones ──────────────────────────────
+        // ── Panel derecho: lista ────────────────────────────────────────
         lista.setModel(modeloLista);
         lista.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         lista.addListSelectionListener(e -> {
@@ -117,7 +116,7 @@ public class MusicPlayerGUI extends JFrame {
         panelDerecho.add(scroll, BorderLayout.CENTER);
         panelDerecho.add(panelGestion, BorderLayout.SOUTH);
 
-        // ── Panel inferior: Play / Pause / Stop ─────────────────────────
+        // ── Panel inferior: controles ───────────────────────────────────
         JButton btnPlay  = new JButton("Play");
         JButton btnPause = new JButton("Pause");
         JButton btnStop  = new JButton("Stop");
@@ -143,9 +142,12 @@ public class MusicPlayerGUI extends JFrame {
         add(panelSur,     BorderLayout.SOUTH);
     }
 
-    // ── Acciones de reproducción ────────────────────────────────────────
+    // ── Acciones reproducción ───────────────────────────────────────────
 
     private void accionPlay() {
+        // FIX 3: Si ya está reproduciendo, no hacer nada
+        if (player.getEstado() == AudioPlayer.Estado.REPRODUCIENDO) return;
+
         // Si está pausado → reanudar
         if (player.getEstado() == AudioPlayer.Estado.PAUSADO) {
             Song s = playlist.obtenerCancion(indiceActual);
@@ -157,7 +159,7 @@ public class MusicPlayerGUI extends JFrame {
             return;
         }
 
-        // Si no hay canción cargada → cargar la primera o la seleccionada
+        // Detenido → cargar y reproducir
         if (indiceActual < 0) {
             if (modeloLista.isEmpty()) {
                 JOptionPane.showMessageDialog(this, "No hay canciones en la lista.");
@@ -178,7 +180,6 @@ public class MusicPlayerGUI extends JFrame {
             pararTimer();
             lblEstado.setText("Estado: Pausado");
         } else if (e == AudioPlayer.Estado.PAUSADO) {
-            // Reanudar desde pause
             Song s = playlist.obtenerCancion(indiceActual);
             if (s != null) {
                 player.reanudar(s.getRutaArchivo());
@@ -194,9 +195,18 @@ public class MusicPlayerGUI extends JFrame {
         barProgreso.setValue(0);
         lblTiempo.setText("00:00 / 00:00");
         lblEstado.setText("Estado: Detenido");
+
+        // FIX 2: Recargar la canción para que Play funcione después del Stop
+        if (indiceActual >= 0) {
+            Song s = playlist.obtenerCancion(indiceActual);
+            if (s != null) {
+                player.cargar(s.getRutaArchivo());
+                // No llamamos play(), solo dejamos cargado
+            }
+        }
     }
 
-    // ── Acciones de lista ───────────────────────────────────────────────
+    // ── Acciones lista ──────────────────────────────────────────────────
 
     private void accionAdd() {
         AgregarCancionDialog dlg = new AgregarCancionDialog(this);
@@ -233,7 +243,11 @@ public class MusicPlayerGUI extends JFrame {
             "Confirmar", JOptionPane.YES_NO_OPTION);
         if (resp == JOptionPane.YES_OPTION) {
             if (idx == indiceActual) {
-                accionStop();
+                player.detener();
+                pararTimer();
+                barProgreso.setValue(0);
+                lblTiempo.setText("00:00 / 00:00");
+                lblEstado.setText("Estado: Detenido");
                 indiceActual = -1;
                 limpiarInfo();
             } else if (idx < indiceActual) {
@@ -249,11 +263,15 @@ public class MusicPlayerGUI extends JFrame {
     private void cargarCancion(int idx) {
         Song s = playlist.obtenerCancion(idx);
         if (s == null) return;
-        accionStop();
+        player.detener();
+        pararTimer();
+        barProgreso.setValue(0);
+        lblTiempo.setText("00:00 / 00:00");
+
         boolean ok = player.cargar(s.getRutaArchivo());
         if (!ok) {
             JOptionPane.showMessageDialog(this,
-                "No se pudo cargar el archivo:\n" + s.getRutaArchivo()
+                "No se pudo cargar:\n" + s.getRutaArchivo()
                 + "\n\nFormatos soportados: MP3, WAV, AIFF, AU");
             return;
         }
@@ -267,7 +285,6 @@ public class MusicPlayerGUI extends JFrame {
         txtArtista.setText(s.getArtista());
         txtDuracion.setText(s.getDuracion());
         txtGenero.setText(s.getGenero());
-
         if (s.getImagenBytes() != null && s.getImagenBytes().length > 0) {
             ImageIcon icon = new ImageIcon(s.getImagenBytes());
             Image img = icon.getImage().getScaledInstance(180, 180, Image.SCALE_SMOOTH);
@@ -290,16 +307,42 @@ public class MusicPlayerGUI extends JFrame {
 
     private void mostrarInfoSeleccionada() {
         int idx = lista.getSelectedIndex();
-        if (idx >= 0 && idx != indiceActual) {
-            Song s = playlist.obtenerCancion(idx);
-            if (s != null) mostrarInfo(s);
+        if (idx < 0) return;
+        Song s = playlist.obtenerCancion(idx);
+        if (s == null) return;
+        // Si hay cancion reproduciendose, no tocar txtDuracion para no afectar el timer
+        boolean reproduciendo = player.getEstado() != AudioPlayer.Estado.DETENIDO;
+        txtNombre.setText(s.getNombre());
+        txtArtista.setText(s.getArtista());
+        txtGenero.setText(s.getGenero());
+        if (!reproduciendo || idx == indiceActual) txtDuracion.setText(s.getDuracion());
+        if (s.getImagenBytes() != null && s.getImagenBytes().length > 0) {
+            javax.swing.ImageIcon icon = new javax.swing.ImageIcon(s.getImagenBytes());
+            java.awt.Image img = icon.getImage().getScaledInstance(180, 180, java.awt.Image.SCALE_SMOOTH);
+            lblImagen.setIcon(new javax.swing.ImageIcon(img));
+            lblImagen.setText("");
+        } else {
+            lblImagen.setIcon(null);
+            lblImagen.setText("Sin imagen");
         }
     }
 
     private void refrescarLista() {
         modeloLista.clear();
-        for (Song s : playlist.getCanciones()) {
+        for (Song s : playlist.getCanciones())
             modeloLista.addElement(s.getNombre() + " - " + s.getArtista() + " (" + s.getDuracion() + ")");
+    }
+
+    // Convierte "mm:ss" del campo duración a segundos
+    private long duracionCancionEnSegundos() {
+        try {
+            String txt = txtDuracion.getText().trim();
+            String[] partes = txt.split(":");
+            long min = Long.parseLong(partes[0]);
+            long seg = Long.parseLong(partes[1]);
+            return min * 60 + seg;
+        } catch (Exception e) {
+            return 0;
         }
     }
 
@@ -312,19 +355,25 @@ public class MusicPlayerGUI extends JFrame {
                     if (player.getEstado() != AudioPlayer.Estado.REPRODUCIENDO) return;
 
                     if (player.esMp3()) {
-                        // MP3: mostrar progreso por porcentaje de bytes
-                        int pct = (int)(player.getProgreseMp3() * 100);
-                        barProgreso.setValue(pct);
-                        lblTiempo.setText(pct + "%");
+                        long pos = player.getPosicionSegundosMp3();
+                        long dur = duracionCancionEnSegundos();
+                        if (dur > 0) {
+                            int pct = (int)((pos * 100) / dur);
+                            barProgreso.setValue(Math.min(pct, 100));
+                            lblTiempo.setText(
+                                AudioPlayer.formatearTiempo(pos) + " / " +
+                                AudioPlayer.formatearTiempo(dur));
+                        } else {
+                            lblTiempo.setText(AudioPlayer.formatearTiempo(pos));
+                        }
                     } else {
-                        // WAV: mostrar tiempo exacto
                         long dur = player.getDuracion();
                         long pos = player.getPosicion();
                         if (dur > 0) {
                             barProgreso.setValue((int)((pos * 100) / dur));
                             lblTiempo.setText(
-                                AudioPlayer.formatearTiempo(pos) + " / " +
-                                AudioPlayer.formatearTiempo(dur));
+                                AudioPlayer.formatearTiempoMicros(pos) + " / " +
+                                AudioPlayer.formatearTiempoMicros(dur));
                             if (pos >= dur - 50_000) accionStop();
                         }
                     }
