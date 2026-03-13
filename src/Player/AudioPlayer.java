@@ -12,7 +12,6 @@ public class AudioPlayer {
 
     private Estado estado = Estado.DETENIDO;
 
-    // --- Para MP3 (JLayer) ---
     private AdvancedPlayer mp3Player;
     private Thread         mp3Thread;
     private FileInputStream mp3Stream;
@@ -20,20 +19,15 @@ public class AudioPlayer {
     private long            mp3BytesPausa;
     private boolean         esMp3;
     private String          rutaActual;
-
-    // Para calcular tiempo en MP3
-    private long mp3DuracionSegundos;   // duración total estimada en segundos
-    private long mp3InicioMs;           // System.currentTimeMillis() cuando empezó a sonar
-    private long mp3SegundosPausados;   // segundos acumulados antes de pausar
-
-    // --- Para WAV/AIFF (javax.sound) ---
+    private long mp3DuracionSegundos;
+    private long mp3InicioMs;           
+    private long mp3SegundosPausados;
     private Clip clip;
     private long posicionPausa;
 
     private Runnable alTerminar;
     public void setAlTerminar(Runnable r) { this.alTerminar = r; }
-
-    // ── CARGAR ───────────────────────────────────────────────────────────
+    
     public boolean cargar(String ruta) {
         detener();
         rutaActual = ruta;
@@ -52,8 +46,7 @@ public class AudioPlayer {
             mp3Stream = new FileInputStream(archivo);
             if (saltarBytes > 0) mp3Stream.skip(saltarBytes);
             mp3BytesPausa = saltarBytes;
-
-            // Estimar duración total en segundos (bitrate promedio 128kbps)
+            
             mp3DuracionSegundos = (mp3BytesTotal * 8) / (128 * 1000);
 
             mp3Player = new AdvancedPlayer(mp3Stream);
@@ -93,8 +86,7 @@ public class AudioPlayer {
             return false;
         }
     }
-
-    // ── PLAY ─────────────────────────────────────────────────────────────
+    
     public void play() {
         if (esMp3) {
             mp3InicioMs = System.currentTimeMillis();
@@ -108,7 +100,7 @@ public class AudioPlayer {
     private void playMp3() {
         mp3Thread = new Thread(() -> {
             try { mp3Player.play(); }
-            catch (Exception e) { /* detenido manualmente */ }
+            catch (Exception e) {}
         });
         mp3Thread.setDaemon(true);
         mp3Thread.start();
@@ -119,17 +111,15 @@ public class AudioPlayer {
         clip.setMicrosecondPosition(estado == Estado.PAUSADO ? posicionPausa : 0);
         clip.start();
     }
-
-    // ── PAUSE ────────────────────────────────────────────────────────────
+    
     public void pause() {
         if (estado != Estado.REPRODUCIENDO) return;
         if (esMp3) {
-            // Acumular segundos reproducidos hasta ahora
             mp3SegundosPausados += (System.currentTimeMillis() - mp3InicioMs) / 1000;
             try {
                 if (mp3Stream != null)
                     mp3BytesPausa = mp3BytesTotal - mp3Stream.available();
-            } catch (IOException e) { /* ignorar */ }
+            } catch (IOException e) {}
             pararMp3();
         } else {
             if (clip != null) {
@@ -139,13 +129,12 @@ public class AudioPlayer {
         }
         estado = Estado.PAUSADO;
     }
-
-    // ── REANUDAR ─────────────────────────────────────────────────────────
+    
     public void reanudar(String ruta) {
         if (estado != Estado.PAUSADO) return;
         if (esMp3) {
             cargarMp3(ruta, mp3BytesPausa);
-            mp3InicioMs = System.currentTimeMillis(); // reiniciar reloj desde la pausa
+            mp3InicioMs = System.currentTimeMillis();
             playMp3();
             estado = Estado.REPRODUCIENDO;
         } else {
@@ -153,8 +142,7 @@ public class AudioPlayer {
             estado = Estado.REPRODUCIENDO;
         }
     }
-
-    // ── STOP ─────────────────────────────────────────────────────────────
+    
     public void detener() {
         if (esMp3) {
             pararMp3();
@@ -178,25 +166,21 @@ public class AudioPlayer {
         try { if (mp3Stream != null) { mp3Stream.close(); mp3Stream = null; } }
         catch (IOException e) { /* ignorar */ }
     }
-
-    // ── UTILIDADES ───────────────────────────────────────────────────────
+    
     public Estado  getEstado()  { return estado; }
     public boolean esMp3()      { return esMp3; }
     public String  getRutaActual() { return rutaActual; }
-
-    // Posición actual en segundos para MP3
+    
     public long getPosicionSegundosMp3() {
         if (!esMp3) return 0;
         long transcurridos = (System.currentTimeMillis() - mp3InicioMs) / 1000;
         return mp3SegundosPausados + transcurridos;
     }
-
-    // Duración total estimada en segundos para MP3
+    
     public long getDuracionSegundosMp3() {
         return mp3DuracionSegundos;
     }
-
-    // WAV
+    
     public long getDuracion() { return clip != null ? clip.getMicrosecondLength() : 0; }
     public long getPosicion() { return clip != null ? clip.getMicrosecondPosition() : 0; }
 

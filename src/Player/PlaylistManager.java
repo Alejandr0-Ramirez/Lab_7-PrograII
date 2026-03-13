@@ -39,8 +39,7 @@ public class PlaylistManager {
     public int getTamano() {
         return canciones.size();
     }
-
-    // Guardar lista en archivo binario usando ObjectOutputStream
+    
     private void guardarEnArchivo() {
         try (ObjectOutputStream oos = new ObjectOutputStream(
                 new BufferedOutputStream(new FileOutputStream(ARCHIVO_PLAYLIST)))) {
@@ -50,8 +49,7 @@ public class PlaylistManager {
             System.err.println("Error al guardar playlist: " + e.getMessage());
         }
     }
-
-    // Cargar lista desde archivo binario usando ObjectInputStream
+    
     @SuppressWarnings("unchecked")
     private void cargarDesdeArchivo() {
         File archivo = new File(ARCHIVO_PLAYLIST);

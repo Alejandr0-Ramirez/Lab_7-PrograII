@@ -7,8 +7,7 @@ import java.util.Timer;
 import java.util.TimerTask;
 
 public class MusicPlayerGUI extends JFrame {
-
-    // --- Componentes ---
+    
     private JTextField txtNombre   = new JTextField("Sin canción seleccionada");
     private JTextField txtArtista  = new JTextField("-");
     private JTextField txtDuracion = new JTextField("00:00");
@@ -19,8 +18,7 @@ public class MusicPlayerGUI extends JFrame {
     private JList<String> lista    = new JList<>();
     private DefaultListModel<String> modeloLista = new DefaultListModel<>();
     private JLabel lblEstado       = new JLabel("Estado: Detenido");
-
-    // --- Lógica ---
+    
     private PlaylistManager playlist     = new PlaylistManager();
     private AudioPlayer     player       = new AudioPlayer();
     private int             indiceActual = -1;
@@ -52,8 +50,6 @@ public class MusicPlayerGUI extends JFrame {
 
     private void initComponents() {
         setLayout(new BorderLayout(5, 5));
-
-        // ── Panel izquierdo ─────────────────────────────────────────────
         JPanel panelInfo = new JPanel();
         panelInfo.setLayout(new BoxLayout(panelInfo, BoxLayout.Y_AXIS));
         panelInfo.setBorder(BorderFactory.createTitledBorder("Canción actual"));
@@ -83,8 +79,7 @@ public class MusicPlayerGUI extends JFrame {
         panelInfo.add(txtDuracion);
         panelInfo.add(new JLabel("Género:"));
         panelInfo.add(txtGenero);
-
-        // ── Panel derecho: lista ────────────────────────────────────────
+        
         lista.setModel(modeloLista);
         lista.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         lista.addListSelectionListener(e -> {
@@ -115,8 +110,7 @@ public class MusicPlayerGUI extends JFrame {
         JPanel panelDerecho = new JPanel(new BorderLayout(3, 3));
         panelDerecho.add(scroll, BorderLayout.CENTER);
         panelDerecho.add(panelGestion, BorderLayout.SOUTH);
-
-        // ── Panel inferior: controles ───────────────────────────────────
+        
         JButton btnPlay  = new JButton("Play");
         JButton btnPause = new JButton("Pause");
         JButton btnStop  = new JButton("Stop");
@@ -142,13 +136,8 @@ public class MusicPlayerGUI extends JFrame {
         add(panelSur,     BorderLayout.SOUTH);
     }
 
-    // ── Acciones reproducción ───────────────────────────────────────────
-
     private void accionPlay() {
-        // FIX 3: Si ya está reproduciendo, no hacer nada
         if (player.getEstado() == AudioPlayer.Estado.REPRODUCIENDO) return;
-
-        // Si está pausado → reanudar
         if (player.getEstado() == AudioPlayer.Estado.PAUSADO) {
             Song s = playlist.obtenerCancion(indiceActual);
             if (s != null) {
@@ -158,8 +147,6 @@ public class MusicPlayerGUI extends JFrame {
             }
             return;
         }
-
-        // Detenido → cargar y reproducir
         if (indiceActual < 0) {
             if (modeloLista.isEmpty()) {
                 JOptionPane.showMessageDialog(this, "No hay canciones en la lista.");
@@ -195,18 +182,13 @@ public class MusicPlayerGUI extends JFrame {
         barProgreso.setValue(0);
         lblTiempo.setText("00:00 / 00:00");
         lblEstado.setText("Estado: Detenido");
-
-        // FIX 2: Recargar la canción para que Play funcione después del Stop
         if (indiceActual >= 0) {
             Song s = playlist.obtenerCancion(indiceActual);
             if (s != null) {
                 player.cargar(s.getRutaArchivo());
-                // No llamamos play(), solo dejamos cargado
             }
         }
     }
-
-    // ── Acciones lista ──────────────────────────────────────────────────
 
     private void accionAdd() {
         AgregarCancionDialog dlg = new AgregarCancionDialog(this);
@@ -258,8 +240,6 @@ public class MusicPlayerGUI extends JFrame {
         }
     }
 
-    // ── Helpers ─────────────────────────────────────────────────────────
-
     private void cargarCancion(int idx) {
         Song s = playlist.obtenerCancion(idx);
         if (s == null) return;
@@ -310,7 +290,6 @@ public class MusicPlayerGUI extends JFrame {
         if (idx < 0) return;
         Song s = playlist.obtenerCancion(idx);
         if (s == null) return;
-        // Si hay cancion reproduciendose, no tocar txtDuracion para no afectar el timer
         boolean reproduciendo = player.getEstado() != AudioPlayer.Estado.DETENIDO;
         txtNombre.setText(s.getNombre());
         txtArtista.setText(s.getArtista());
@@ -332,8 +311,7 @@ public class MusicPlayerGUI extends JFrame {
         for (Song s : playlist.getCanciones())
             modeloLista.addElement(s.getNombre() + " - " + s.getArtista() + " (" + s.getDuracion() + ")");
     }
-
-    // Convierte "mm:ss" del campo duración a segundos
+    
     private long duracionCancionEnSegundos() {
         try {
             String txt = txtDuracion.getText().trim();

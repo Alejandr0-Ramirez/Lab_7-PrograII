@@ -10,7 +10,7 @@ public class Song implements Serializable {
     private String duracion;
     private String genero;
     private String rutaArchivo;
-    private byte[] imagenBytes; // imagen almacenada como binario
+    private byte[] imagenBytes;
 
     public Song(String nombre, String artista, String duracion, String genero, String rutaArchivo, byte[] imagenBytes) {
         this.nombre = nombre;
